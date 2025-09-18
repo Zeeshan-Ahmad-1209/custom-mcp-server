@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "locally-hosted-mcp-kilo": {
+      "disabled": false,
+      "timeout": 60,
+      "url": "https://6efab261f0fd.ngrok-free.app/mcp",
+      "type": "http"
+    }
+  }
+}
