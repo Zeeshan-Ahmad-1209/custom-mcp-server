@@ -1,17 +1,29 @@
-# Base image
-FROM python:3.12-slim
+# Use Python 3.11 slim image
+FROM python:3.11-slim
 
 # Set working directory
 WORKDIR /app
 
-# Install uv globally
-RUN pip install --no-cache-dir uv
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy project files
-COPY . .
+# Copy requirements first for better caching
+COPY requirements.txt .
 
-# Install dependencies from requirements.txt
+# Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Default command
-CMD ["uv", "run", "mcp", "run", "mcp_server.py"]
+# Copy the application code
+COPY . .
+
+# Expose the port that the app runs on
+EXPOSE 8080
+
+# Set environment variables
+ENV PYTHONPATH=/app
+ENV FLASK_API_BASE=https://dev-tenders-data.azurewebsites.net
+
+# Command to run the application
+CMD ["python", "mcp_server.py", "--mode", "remote", "--port", "8080"]

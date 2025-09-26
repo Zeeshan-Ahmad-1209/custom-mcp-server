@@ -1,11 +1,12 @@
 from mcp.server.fastmcp import FastMCP
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import requests
 import os
 import json
 
-mcp = FastMCP("Test Server", port=8888, host="127.0.0.1", sse_path="/", streamable_http_path="/")
+mcp = FastMCP("Test Server", port=8080, host="0.0.0.0", sse_path="/", streamable_http_path="/")
 FLASK_API_BASE = os.getenv("FLASK_API_BASE", "https://dev-tenders-data.azurewebsites.net")
 
 
@@ -13,7 +14,7 @@ FLASK_API_BASE = os.getenv("FLASK_API_BASE", "https://dev-tenders-data.azurewebs
 
 @mcp.tool()
 def get_all_projects() -> dict:
-    """Get all tender projects from the database"""
+    """List all tender projects"""
     try:
         response = requests.get(f"{FLASK_API_BASE}/projects")
         response.raise_for_status()
@@ -23,7 +24,7 @@ def get_all_projects() -> dict:
 
 @mcp.tool()
 def get_project_by_id(project_id: str) -> dict:
-    """Get a specific tender project by ID with selection criteria"""
+    """Fetch a tender project by ID"""
     try:
         response = requests.get(f"{FLASK_API_BASE}/get-project", params={"projectId": project_id})
         response.raise_for_status()
@@ -33,7 +34,7 @@ def get_project_by_id(project_id: str) -> dict:
 
 @mcp.tool()
 def get_project_details(project_id: str) -> dict:
-    """Get detailed information about a tender project"""
+    """Fetch detailed info of a tender project"""
     try:
         response = requests.get(f"{FLASK_API_BASE}/get-tender-project-details", params={"projectId": project_id})
         response.raise_for_status()
@@ -45,7 +46,7 @@ def get_project_details(project_id: str) -> dict:
 
 @mcp.tool()
 def search_projects(query: str, project_status: str = None, page: int = 1, per_page: int = 10) -> dict:
-    """Search tender projects using vector search"""
+    """Search tender projects by query"""
     try:
         params = {"query": query, "page": page, "per_page": per_page}
         if project_status:
@@ -59,7 +60,7 @@ def search_projects(query: str, project_status: str = None, page: int = 1, per_p
 
 @mcp.tool()
 def search_within_project(query: str, project_id: str) -> dict:
-    """Search within a specific project's content"""
+    """Search for a specific project"""
     try:
         response = requests.get(f"{FLASK_API_BASE}/search-project", params={"query": query, "projectId": project_id})
         response.raise_for_status()
@@ -71,7 +72,7 @@ def search_within_project(query: str, project_id: str) -> dict:
 
 @mcp.tool()
 def get_tenders_analytics(filters: dict = None) -> dict:
-    """Get analytics data about tenders with optional filters"""
+    """Get tender analytics with filters"""
     try:
         data = {"filters": filters or {}}
         response = requests.post(f"{FLASK_API_BASE}/tenders-analytics", json=data)
@@ -82,7 +83,7 @@ def get_tenders_analytics(filters: dict = None) -> dict:
 
 @mcp.tool()
 def get_scraping_logs() -> dict:
-    """Get scraping job logs and status"""
+    """Retrieve scraping job logs"""
     try:
         response = requests.get(f"{FLASK_API_BASE}/scraping-job-logs")
         response.raise_for_status()
@@ -94,7 +95,7 @@ def get_scraping_logs() -> dict:
 
 @mcp.tool()
 def create_chat_session(project_id: str, create_new: bool = False) -> dict:
-    """Create or get a chat session for a project"""
+    """Create or retrieve a chat session"""
     try:
         data = {"projectId": project_id, "createNew": create_new}
         response = requests.post(f"{FLASK_API_BASE}/get-chat-id", json=data)
@@ -105,7 +106,7 @@ def create_chat_session(project_id: str, create_new: bool = False) -> dict:
 
 @mcp.tool()
 def send_chat_message(assistant_id: str, query: str, thread_id: str) -> dict:
-    """Send a message to OpenAI assistant in a chat thread"""
+    """Send a message in a chat thread"""
     try:
         data = {"assistantId": assistant_id, "query": query, "threadId": thread_id}
         response = requests.post(f"{FLASK_API_BASE}/send-message", json=data)
@@ -118,7 +119,7 @@ def send_chat_message(assistant_id: str, query: str, thread_id: str) -> dict:
 
 @mcp.tool()
 def deep_research_search(query: str, filters: dict = None, max_results: int = 10) -> dict:
-    """Search for projects using deep research capabilities"""
+    """Run deep research search for projects"""
     try:
         data = {
             "query": query,
@@ -133,7 +134,7 @@ def deep_research_search(query: str, filters: dict = None, max_results: int = 10
 
 @mcp.tool()
 def start_deep_research_analysis(projects: list, description: str, user_id: str, query: str) -> dict:
-    """Start a deep research analysis process with selected projects"""
+    """Start deep research analysis"""
     try:
         data = {
             "projects": projects,
@@ -149,7 +150,7 @@ def start_deep_research_analysis(projects: list, description: str, user_id: str,
 
 @mcp.tool()
 def get_research_process_details(process_id: str) -> dict:
-    """Get details and status of a deep research process"""
+    """Get details of a research process"""
     try:
         data = {"processId": process_id}
         response = requests.post(f"{FLASK_API_BASE}/v1/tenders/deep-research/get-process-details", json=data)
@@ -160,7 +161,7 @@ def get_research_process_details(process_id: str) -> dict:
 
 @mcp.tool()
 def generate_research_summary(projects: list = None, process_id: str = None, callback_url: str = None) -> dict:
-    """Generate a summary from research results or process ID"""
+    """Generate summary from research results"""
     try:
         data = {}
         if projects:
@@ -266,6 +267,19 @@ async def lifespan(app):
 
 app = FastAPI(title="Tender MCP Server", lifespan=lifespan)
 
+# Add CORS middleware to allow cross-origin requests
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins
+    allow_credentials=True,
+    allow_methods=["*"],  # Allow all methods
+    allow_headers=["*"],  # Allow all headers
+)
+
+@app.get("/")
+def root():
+    return {"message": "Tender MCP Server is running", "status": "ok"}
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -276,11 +290,10 @@ app.mount("/mcp", mcp.streamable_http_app())
 
 if __name__ == "__main__":
     import argparse
-    import uvicorn
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["local", "remote"], default="local")
-    parser.add_argument("--port", type=int, default=8888)
+    parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
     
     print(f"Requested URL: {args}")
@@ -290,5 +303,4 @@ if __name__ == "__main__":
         mcp.run()
     else:
         print("Starting MCP server in remote mode...")
-        uvicorn.run("mcp_test:app", host="0.0.0.0", port=args.port)
-
+        uvicorn.run("mcp_server:app", host="0.0.0.0", port=args.port)

@@ -1,4 +1,9 @@
 {
-  "servers": {},
-  "inputs": []
+	"servers": {
+		"my-mcp-server-c5e6b73d": {
+			"url": "https://voiwxahksbbr.us-east-1.clawcloudrun.com/mcp",
+			"type": "http"
+		}
+	},
+	"inputs": []
 }

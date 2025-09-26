@@ -1,5 +1,6 @@
 from mcp.server.fastmcp import FastMCP
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import requests
 import os
@@ -7,7 +8,6 @@ import json
 
 mcp = FastMCP("Test Server", port=8888, host="127.0.0.1", sse_path="/", streamable_http_path="/")
 FLASK_API_BASE = os.getenv("FLASK_API_BASE", "https://dev-tenders-data.azurewebsites.net")
-
 
 # ==================== PROJECT TOOLS ====================
 
@@ -266,9 +266,28 @@ async def lifespan(app):
 
 app = FastAPI(title="Tender MCP Server", lifespan=lifespan)
 
+# ==================== ADD CORS MIDDLEWARE ====================
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:6274",  # Local inspector
+        "https://*.clawcloudrun.com",  # ClawCloudRun hosted inspector
+        "https://rfsgdjfdfnwo.us-east-1.clawcloudrun.com",  # Your specific domain
+        "*"  # Allow all origins (use with caution in production)
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+# Add a test endpoint to check connectivity
+@app.get("/test-connection")
+def test_connection():
+    return {"message": "Connection successful", "server": "Tender MCP Server"}
 
 # Mount both transport apps with correct path configuration
 app.mount("/sse", mcp.sse_app())  # SSE app configured to use "/" internally, mounted at "/sse"
@@ -281,6 +300,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["local", "remote"], default="local")
     parser.add_argument("--port", type=int, default=8888)
+    parser.add_argument("--host", default="0.0.0.0")  # Allow external connections
     args = parser.parse_args()
     
     print(f"Requested URL: {args}")
@@ -290,5 +310,10 @@ if __name__ == "__main__":
         mcp.run()
     else:
         print("Starting MCP server in remote mode...")
-        uvicorn.run("mcp_test:app", host="0.0.0.0", port=args.port)
-
+        print(f"Server will be accessible at: http://{args.host}:{args.port}")
+        print(f"MCP endpoints:")
+        print(f"  - Streamable HTTP: http://{args.host}:{args.port}/mcp")
+        print(f"  - SSE: http://{args.host}:{args.port}/sse")
+        print(f"  - Health check: http://{args.host}:{args.port}/health")
+        print(f"  - Test connection: http://{args.host}:{args.port}/test-connection")
+        uvicorn.run("mcp_server:app", host=args.host, port=args.port, reload=True)
